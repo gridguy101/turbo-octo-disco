@@ -1,0 +1,1724 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Python Test Grader</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <style>
+    :root {
+      --bg: #020617;
+      --bg-elevated: #0b1120;
+      --bg-elevated-soft: #020617;
+      --border-subtle: #1f2937;
+      --accent: #38bdf8;
+      --accent-soft: rgba(56,189,248,0.1);
+      --accent-strong: #0ea5e9;
+      --text: #e5e7eb;
+      --text-soft: #9ca3af;
+      --danger: #f97373;
+      --success: #4ade80;
+      --warning: #facc15;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: radial-gradient(circle at top left, #0f172a, #020617 60%);
+      color: var(--text);
+    }
+
+    .app {
+      display: flex;
+      min-height: 100vh;
+    }
+
+    /* Sidebar */
+
+    .sidebar {
+      width: 280px;
+      background: linear-gradient(to bottom, #020617, #020617);
+      border-right: 1px solid var(--border-subtle);
+      padding: 16px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .app-title {
+      font-size: 1.1rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+
+    .pill-tag {
+      font-size: 0.7rem;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(148,163,184,0.16);
+      color: var(--text-soft);
+      border: 1px solid rgba(148,163,184,0.4);
+    }
+
+    .sidebar-hint {
+      font-size: 0.8rem;
+      color: var(--text-soft);
+      line-height: 1.4;
+    }
+
+    .sidebar-search {
+      position: relative;
+      margin-top: 4px;
+    }
+
+    .sidebar-search input {
+      width: 100%;
+      padding: 6px 10px;
+      padding-left: 26px;
+      border-radius: 999px;
+      border: 1px solid var(--border-subtle);
+      background: rgba(15,23,42,0.9);
+      color: var(--text);
+      font-size: 0.8rem;
+      outline: none;
+    }
+
+    .sidebar-search input::placeholder {
+      color: var(--text-soft);
+    }
+
+    .sidebar-search-icon {
+      position: absolute;
+      left: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 0.7rem;
+      color: var(--text-soft);
+    }
+
+    .student-list {
+      list-style: none;
+      padding: 0;
+      margin: 4px 0 0;
+      flex: 1;
+      overflow-y: auto;
+      scrollbar-width: thin;
+    }
+
+    .student-item {
+      padding: 6px 8px;
+      margin-bottom: 4px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      cursor: pointer;
+      border: 1px solid transparent;
+      font-size: 0.82rem;
+      transition: background 0.12s ease, border-color 0.12s ease, transform 0.05s ease;
+    }
+
+    .student-item:hover {
+      background: rgba(15,23,42,0.9);
+      border-color: var(--border-subtle);
+      transform: translateY(-0.5px);
+    }
+
+    .student-item.current {
+      background: rgba(56,189,248,0.09);
+      border-color: var(--accent-strong);
+    }
+
+    .student-item .name {
+      flex: 1;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .student-item .score-chip {
+      font-size: 0.72rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid rgba(148,163,184,0.4);
+      color: var(--text-soft);
+      white-space: nowrap;
+    }
+
+    .student-item.graded .score-chip {
+      border-color: rgba(74,222,128,0.7);
+      color: var(--success);
+    }
+
+    .student-item-extra::after {
+      content: "★";
+      font-size: 0.7rem;
+      margin-left: 4px;
+      color: var(--accent-strong);
+    }
+
+    .sidebar-actions {
+      margin-top: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 0.78rem;
+    }
+
+    .btn {
+      border-radius: 999px;
+      padding: 6px 10px;
+      border: 1px solid var(--border-subtle);
+      background: rgba(15,23,42,0.9);
+      color: var(--text);
+      font-size: 0.78rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: background 0.12s ease, transform 0.05s ease, border-color 0.12s ease;
+    }
+
+    .btn:hover {
+      background: rgba(15,23,42,1);
+      transform: translateY(-0.5px);
+    }
+
+    .btn-primary {
+      border-color: var(--accent-strong);
+      background: radial-gradient(circle at top left, rgba(56,189,248,0.18), rgba(15,23,42,0.96));
+    }
+
+    .btn-danger {
+      border-color: rgba(248,113,113,0.7);
+      color: #fecaca;
+    }
+
+    .btn-icon {
+      font-size: 0.9rem;
+    }
+
+    /* Main content */
+
+    .main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      max-height: 100vh;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      backdrop-filter: blur(18px);
+      background: linear-gradient(to bottom, rgba(15,23,42,0.88), rgba(15,23,42,0.9));
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 10px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .topbar-left {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .topbar-label {
+      font-size: 0.75rem;
+      color: var(--text-soft);
+    }
+
+    .topbar-student {
+      font-size: 0.95rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .topbar-extra {
+      font-size: 0.68rem;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: rgba(250,204,21,0.10);
+      color: #facc15;
+      border: 1px solid rgba(250,204,21,0.55);
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: baseline;
+      gap: 14px;
+      font-size: 0.82rem;
+    }
+
+    .score-main {
+      font-weight: 600;
+    }
+
+    .score-sub {
+      font-size: 0.78rem;
+      color: var(--text-soft);
+    }
+
+    .chip-light {
+      font-size: 0.72rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid rgba(148,163,184,0.4);
+      color: var(--text-soft);
+    }
+
+    .content {
+      padding: 18px;
+      padding-bottom: 36px;
+      overflow-y: auto;
+    }
+
+    .layout-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 3fr) minmax(0, 2.4fr);
+      gap: 16px;
+      align-items: flex-start;
+    }
+
+    @media (max-width: 980px) {
+      .app {
+        flex-direction: column;
+      }
+      .sidebar {
+        width: 100%;
+        border-right: none;
+        border-bottom: 1px solid var(--border-subtle);
+      }
+      .main {
+        max-height: none;
+      }
+      .layout-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+
+    .card {
+      background: radial-gradient(circle at top left, rgba(15,23,42,0.96), rgba(2,6,23,1));
+      border-radius: 16px;
+      padding: 14px 16px 16px;
+      border: 1px solid rgba(15,23,42,0.95);
+      box-shadow: 0 18px 40px rgba(15,23,42,0.8);
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .card-title {
+      font-size: 0.9rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .card-subtitle {
+      font-size: 0.78rem;
+      color: var(--text-soft);
+    }
+
+    .badge {
+      font-size: 0.72rem;
+      padding: 2px 7px;
+      border-radius: 999px;
+      border: 1px solid rgba(148,163,184,0.45);
+      color: var(--text-soft);
+    }
+
+    .badge-outline {
+      background: rgba(15,23,42,0.84);
+    }
+
+    .badge-accent {
+      border-color: var(--accent-strong);
+      color: var(--accent);
+      background: rgba(8,47,73,0.8);
+    }
+
+    .form-section {
+      border-radius: 12px;
+      padding: 10px 12px 12px;
+      background: radial-gradient(circle at top right, rgba(15,23,42,0.9), rgba(15,23,42,0.98));
+      border: 1px solid rgba(30,64,175,0.6);
+      margin-bottom: 10px;
+    }
+
+    .form-section-title {
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .form-section-hint {
+      font-size: 0.7rem;
+      color: var(--text-soft);
+    }
+
+    .question {
+      padding: 7px 8px 8px;
+      border-radius: 10px;
+      border: 1px solid rgba(31,41,55,0.8);
+      background: rgba(15,23,42,0.8);
+      margin-top: 6px;
+    }
+
+    .question-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 4px;
+    }
+
+    .question-label {
+      font-size: 0.8rem;
+    }
+
+    .question-points {
+      font-size: 0.72rem;
+      color: var(--text-soft);
+    }
+
+    .pill-small {
+      font-size: 0.7rem;
+      padding: 2px 6px;
+      border-radius: 999px;
+      border: 1px solid rgba(148,163,184,0.4);
+      color: var(--text-soft);
+    }
+
+    .options-inline {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 0.8rem;
+      margin-top: 4px;
+    }
+
+    .options-inline label {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+    }
+
+    input[type="radio"],
+    input[type="checkbox"] {
+      accent-color: var(--accent-strong);
+      cursor: pointer;
+    }
+
+    .q-subparts {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      gap: 6px;
+      margin-top: 4px;
+      font-size: 0.78rem;
+    }
+
+    .subpart-card {
+      border-radius: 8px;
+      border: 1px dashed rgba(55,65,81,0.9);
+      padding: 5px 6px;
+      background: rgba(15,23,42,0.9);
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+    }
+
+    .subpart-label {
+      font-weight: 600;
+      font-size: 0.76rem;
+      margin-right: 2px;
+    }
+
+    .subpart-expected {
+      color: var(--text-soft);
+      font-size: 0.75rem;
+    }
+
+    .notes {
+      font-size: 0.74rem;
+      color: var(--text-soft);
+      margin-top: 4px;
+    }
+
+    textarea {
+      width: 100%;
+      border-radius: 8px;
+      border: 1px solid rgba(31,41,55,0.9);
+      background: rgba(15,23,42,0.9);
+      color: var(--text);
+      padding: 6px;
+      font-size: 0.78rem;
+      resize: vertical;
+      min-height: 50px;
+      outline: none;
+    }
+
+    textarea::placeholder {
+      color: var(--text-soft);
+    }
+
+    .q10-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.6fr) minmax(0, 1.1fr);
+      gap: 8px;
+    }
+
+    @media (max-width: 720px) {
+      .q10-layout {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+
+    .field-label {
+      font-size: 0.75rem;
+      color: var(--text-soft);
+      margin-bottom: 2px;
+    }
+
+    .input-inline {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .input-inline input[type="number"] {
+      width: 70px;
+    }
+
+    input[type="number"] {
+      border-radius: 8px;
+      border: 1px solid rgba(31,41,55,0.95);
+      background: rgba(15,23,42,0.9);
+      color: var(--text);
+      padding: 5px 6px;
+      font-size: 0.78rem;
+      outline: none;
+    }
+
+    .tiny-link {
+      font-size: 0.74rem;
+      color: var(--accent-strong);
+      cursor: pointer;
+      text-decoration: underline;
+      text-decoration-style: dotted;
+    }
+
+    /* Summary card */
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+      gap: 6px;
+      font-size: 0.78rem;
+      margin-top: 6px;
+    }
+
+    .summary-item {
+      padding: 6px 7px;
+      border-radius: 10px;
+      border: 1px solid rgba(31,41,55,0.9);
+      background: rgba(15,23,42,0.95);
+    }
+
+    .summary-label {
+      font-size: 0.7rem;
+      color: var(--text-soft);
+    }
+
+    .summary-value {
+      margin-top: 2px;
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+
+    .summary-value-small {
+      font-size: 0.8rem;
+    }
+
+    .summary-note {
+      font-size: 0.74rem;
+      color: var(--text-soft);
+      margin-top: 4px;
+    }
+
+    /* Class table */
+
+    .class-table-wrapper {
+      margin-top: 10px;
+      border-radius: 12px;
+      border: 1px solid rgba(31,41,55,0.9);
+      background: radial-gradient(circle at top left, rgba(15,23,42,0.95), rgba(15,23,42,1));
+      max-height: 290px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .class-table-head {
+      padding: 7px 10px;
+      border-bottom: 1px solid rgba(31,41,55,0.9);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.78rem;
+    }
+
+    .class-table-scroll {
+      overflow-y: auto;
+      scrollbar-width: thin;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.78rem;
+    }
+
+    thead {
+      position: sticky;
+      top: 0;
+      background: rgba(15,23,42,0.96);
+      z-index: 1;
+    }
+
+    th, td {
+      padding: 5px 8px;
+      text-align: left;
+      border-bottom: 1px solid rgba(31,41,55,0.65);
+    }
+
+    th {
+      font-weight: 500;
+      font-size: 0.74rem;
+      color: var(--text-soft);
+    }
+
+    tbody tr:nth-child(even) {
+      background: rgba(15,23,42,0.8);
+    }
+
+    tbody tr:hover {
+      background: rgba(15,23,42,0.95);
+    }
+
+    .text-right {
+      text-align: right;
+    }
+
+    .status-pill {
+      font-size: 0.7rem;
+      padding: 2px 6px;
+      border-radius: 999px;
+      border: 1px solid rgba(148,163,184,0.4);
+      color: var(--text-soft);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .status-pill.complete {
+      border-color: rgba(74,222,128,0.7);
+      color: var(--success);
+    }
+
+    .status-dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(148,163,184,0.9);
+    }
+
+    .status-pill.complete .status-dot {
+      background: var(--success);
+    }
+
+    .status-pill.partial .status-dot {
+      background: var(--warning);
+    }
+
+    .muted {
+      color: var(--text-soft);
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+      <div>
+        <div class="app-title">
+          <span>Python Test Grader</span>
+          <span class="pill-tag">/50 pts</span>
+        </div>
+        <div class="sidebar-hint">
+          Click a student ➜ mark answers ➜ scores update and auto-save.
+        </div>
+      </div>
+
+      <div class="sidebar-search">
+        <span class="sidebar-search-icon">🔍</span>
+        <input type="text" id="studentSearch" placeholder="Filter students…" />
+      </div>
+
+      <ul id="studentList" class="student-list"></ul>
+
+      <div class="sidebar-actions">
+        <button id="exportCsvBtn" class="btn btn-primary">
+          <span class="btn-icon">⬇</span> Export CSV
+        </button>
+        <button id="resetAllBtn" class="btn btn-danger">
+          <span class="btn-icon">⟳</span> Reset all data
+        </button>
+      </div>
+    </aside>
+
+    <!-- MAIN -->
+    <main class="main">
+      <header class="topbar">
+        <div class="topbar-left">
+          <div class="topbar-label">Currently grading</div>
+          <div class="topbar-student">
+            <span id="selectedStudentName">—</span>
+            <span id="selectedStudentExtra" class="topbar-extra" style="display:none;">
+              +3 extra credit
+            </span>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <div>
+            <div class="score-main">
+              <span id="headerBaseScore">0</span> / 50
+            </div>
+            <div class="score-sub">
+              Base score
+            </div>
+          </div>
+          <div>
+            <div class="score-main">
+              Final: <span id="headerFinalScore">0</span>
+            </div>
+            <div class="score-sub">
+              <span id="headerExtraLabel">No extra credit</span>
+            </div>
+          </div>
+          <div class="chip-light">
+            Avg (class): <span id="classAverage">0</span>%
+          </div>
+        </div>
+      </header>
+
+      <div class="content">
+        <div class="layout-grid">
+          <!-- LEFT: Form -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">
+                  Test entry
+                  <span class="badge badge-outline">Grades auto-saved</span>
+                </div>
+                <div class="card-subtitle">
+                  Use T/F + multiple-choice for auto grading, and quick checkboxes / sliders for partial credit.
+                </div>
+              </div>
+            </div>
+
+            <form id="graderForm" onsubmit="return false;" autocomplete="off">
+              <!-- Section A -->
+              <div class="form-section">
+                <div class="form-section-title">
+                  <span>Section A — True / False</span>
+                  <span class="form-section-hint">4 questions · 2 pts each · 8 pts total</span>
+                </div>
+
+                <!-- Q1 -->
+                <div class="question">
+                  <div class="question-header">
+                    <div class="question-label">
+                      1. (2 pts)
+                      <span class="pill-small">True / False</span>
+                    </div>
+                    <div class="question-points">Key: False</div>
+                  </div>
+                  <div class="options-inline">
+                    <label><input type="radio" name="q1" value="true"> True</label>
+                    <label><input type="radio" name="q1" value="false"> False</label>
+                  </div>
+                </div>
+
+                <!-- Q2 -->
+                <div class="question">
+                  <div class="question-header">
+                    <div class="question-label">
+                      2. (2 pts)
+                      <span class="pill-small">True / False</span>
+                    </div>
+                    <div class="question-points">Key: True</div>
+                  </div>
+                  <div class="options-inline">
+                    <label><input type="radio" name="q2" value="true"> True</label>
+                    <label><input type="radio" name="q2" value="false"> False</label>
+                  </div>
+                </div>
+
+                <!-- Q3 -->
+                <div class="question">
+                  <div class="question-header">
+                    <div class="question-label">
+                      3. (2 pts)
+                      <span class="pill-small">True / False</span>
+                    </div>
+                    <div class="question-points">Key: True</div>
+                  </div>
+                  <div class="options-inline">
+                    <label><input type="radio" name="q3" value="true"> True</label>
+                    <label><input type="radio" name="q3" value="false"> False</label>
+                  </div>
+                </div>
+
+                <!-- Q4 -->
+                <div class="question">
+                  <div class="question-header">
+                    <div class="question-label">
+                      4. (2 pts)
+                      <span class="pill-small">True / False</span>
+                    </div>
+                    <div class="question-points">Key: True</div>
+                  </div>
+                  <div class="options-inline">
+                    <label><input type="radio" name="q4" value="true"> True</label>
+                    <label><input type="radio" name="q4" value="false"> False</label>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Section B -->
+              <div class="form-section">
+                <div class="form-section-title">
+                  <span>Section B — Multiple Choice</span>
+                  <span class="form-section-hint">3 questions · 4 pts each · 12 pts total</span>
+                </div>
+
+                <!-- Q5 -->
+                <div class="question">
+                  <div class="question-header">
+                    <div class="question-label">
+                      5. (4 pts)
+                      <span class="pill-small">A · B · C · D</span>
+                    </div>
+                    <div class="question-points">Key: A</div>
+                  </div>
+                  <div class="options-inline">
+                    <label><input type="radio" name="q5" value="A"> A</label>
+                    <label><input type="radio" name="q5" value="B"> B</label>
+                    <label><input type="radio" name="q5" value="C"> C</label>
+                    <label><input type="radio" name="q5" value="D"> D</label>
+                  </div>
+                </div>
+
+                <!-- Q6 -->
+                <div class="question">
+                  <div class="question-header">
+                    <div class="question-label">
+                      6. (4 pts)
+                      <span class="pill-small">A · B · C · D</span>
+                    </div>
+                    <div class="question-points">Key: D</div>
+                  </div>
+                  <div class="options-inline">
+                    <label><input type="radio" name="q6" value="A"> A</label>
+                    <label><input type="radio" name="q6" value="B"> B</label>
+                    <label><input type="radio" name="q6" value="C"> C</label>
+                    <label><input type="radio" name="q6" value="D"> D</label>
+                  </div>
+                </div>
+
+                <!-- Q7 -->
+                <div class="question">
+                  <div class="question-header">
+                    <div class="question-label">
+                      7. (4 pts)
+                      <span class="pill-small">A · B · C · D</span>
+                    </div>
+                    <div class="question-points">Key: C</div>
+                  </div>
+                  <div class="options-inline">
+                    <label><input type="radio" name="q7" value="A"> A</label>
+                    <label><input type="radio" name="q7" value="B"> B</label>
+                    <label><input type="radio" name="q7" value="C"> C</label>
+                    <label><input type="radio" name="q7" value="D"> D</label>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Section C -->
+              <div class="form-section">
+                <div class="form-section-title">
+                  <span>Section C — Free Response & Partial Credit</span>
+                  <span class="form-section-hint">3 questions · 10 pts each · 30 pts total</span>
+                </div>
+
+                <!-- Q8 -->
+                <div class="question">
+                  <div class="question-header">
+                    <div class="question-label">
+                      8. (10 pts) Loop identification
+                    </div>
+                    <div class="question-points">2 pts per correct subpart</div>
+                  </div>
+                  <div class="notes">
+                    Quickly check each sub-part if the student’s answer is correct.
+                  </div>
+                  <div class="q-subparts">
+                    <label class="subpart-card">
+                      <input type="checkbox" id="q8_i">
+                      <div>
+                        <div><span class="subpart-label">i.</span> Correct?</div>
+                        <div class="subpart-expected">Expected: <code>for loop</code></div>
+                      </div>
+                    </label>
+                    <label class="subpart-card">
+                      <input type="checkbox" id="q8_ii">
+                      <div>
+                        <div><span class="subpart-label">ii.</span> Correct?</div>
+                        <div class="subpart-expected">Expected: <code>while loop</code></div>
+                      </div>
+                    </label>
+                    <label class="subpart-card">
+                      <input type="checkbox" id="q8_iii">
+                      <div>
+                        <div><span class="subpart-label">iii.</span> Correct?</div>
+                        <div class="subpart-expected">Expected: <code>for x in range</code></div>
+                      </div>
+                    </label>
+                    <label class="subpart-card">
+                      <input type="checkbox" id="q8_iv">
+                      <div>
+                        <div><span class="subpart-label">iv.</span> Correct?</div>
+                        <div class="subpart-expected">Expected: <code>for x in range</code></div>
+                      </div>
+                    </label>
+                    <label class="subpart-card">
+                      <input type="checkbox" id="q8_v">
+                      <div>
+                        <div><span class="subpart-label">v.</span> Correct?</div>
+                        <div class="subpart-expected">Expected: <code>while loop</code></div>
+                      </div>
+                    </label>
+                  </div>
+                </div>
+
+                <!-- Q9 -->
+                <div class="question">
+                  <div class="question-header">
+                    <div class="question-label">
+                      9. (10 pts) Extracting <code>"WES"</code> from a string
+                    </div>
+                    <div class="question-points">2 pts per correct distinct way</div>
+                  </div>
+                  <div class="notes">
+                    Student should give 5 different ways. Check off how many are valid.
+                  </div>
+                  <div class="q-subparts">
+                    <label class="subpart-card">
+                      <input type="checkbox" id="q9_s1">
+                      <div>
+                        <div><span class="subpart-label">1.</span> Correct way</div>
+                      </div>
+                    </label>
+                    <label class="subpart-card">
+                      <input type="checkbox" id="q9_s2">
+                      <div>
+                        <div><span class="subpart-label">2.</span> Correct way</div>
+                      </div>
+                    </label>
+                    <label class="subpart-card">
+                      <input type="checkbox" id="q9_s3">
+                      <div>
+                        <div><span class="subpart-label">3.</span> Correct way</div>
+                      </div>
+                    </label>
+                    <label class="subpart-card">
+                      <input type="checkbox" id="q9_s4">
+                      <div>
+                        <div><span class="subpart-label">4.</span> Correct way</div>
+                      </div>
+                    </label>
+                    <label class="subpart-card">
+                      <input type="checkbox" id="q9_s5">
+                      <div>
+                        <div><span class="subpart-label">5.</span> Correct way</div>
+                      </div>
+                    </label>
+                  </div>
+                  <details style="margin-top:6px; font-size:0.75rem; color:var(--text-soft);">
+                    <summary style="cursor:pointer;">Reference: example correct answers (for you)</summary>
+                    <div style="margin-top:4px;">
+                      Assuming <code>s</code> contains <code>"WES"</code>, examples of valid approaches:
+                      <ul style="margin:4px 0 0 18px; padding:0;">
+                        <li><code>s[0:3]</code> or <code>s[:3]</code></li>
+                        <li><code>s[s.index("WES"):s.index("WES")+3]</code></li>
+                        <li><code>"".join([s[0], s[1], s[2]])</code></li>
+                        <li><code>s.split()[0]</code> if <code>"WES"</code> is its own word</li>
+                        <li>Using <code>slice</code> object, comprehension, etc.</li>
+                      </ul>
+                    </div>
+                  </details>
+                </div>
+
+                <!-- Q10 -->
+                <div class="question">
+                  <div class="question-header">
+                    <div class="question-label">
+                      10. (10 pts) <code>range</code> for multiples of <code>n</code> up to <code>12n</code>
+                    </div>
+                    <div class="question-points">Key: <code>(0, n*12 + 1, n)</code></div>
+                  </div>
+                  <div class="q10-layout">
+                    <div>
+                      <div class="field-label">Student’s written answer (optional, for your notes)</div>
+                      <textarea id="q10_answer" placeholder='e.g. range(0, n*12 + 1, n)'></textarea>
+                    </div>
+                    <div>
+                      <div class="field-label">Points awarded (0–10)</div>
+                      <div class="input-inline">
+                        <input type="number" id="q10_score" min="0" max="10" step="0.5">
+                        <span class="tiny-link" id="q10_fullCredit">Full credit (10)</span>
+                      </div>
+                      <div class="field-label" style="margin-top:6px;">Quick notes (optional)</div>
+                      <textarea id="q10_notes" placeholder="Partial credit reasoning, if needed…"></textarea>
+                    </div>
+                  </div>
+                  <div class="notes">
+                    Use the box/slider for partial credit. Full marks if they have <code>(0, n*12 + 1, n)</code>.
+                  </div>
+                </div>
+              </div>
+            </form>
+          </div>
+
+          <!-- RIGHT: Summary -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">
+                  Student summary
+                  <span class="badge badge-accent">Live updated</span>
+                </div>
+                <div class="card-subtitle">
+                  Breakdown for the current student and an overview of the whole class.
+                </div>
+              </div>
+            </div>
+
+            <!-- Current student summary -->
+            <div id="currentSummary">
+              <div class="summary-grid">
+                <div class="summary-item">
+                  <div class="summary-label">Base score</div>
+                  <div class="summary-value">
+                    <span id="sumBaseScore">0</span> / 50
+                  </div>
+                  <div class="summary-value-small muted">
+                    <span id="sumBasePercent">0</span>%
+                  </div>
+                </div>
+                <div class="summary-item">
+                  <div class="summary-label">Final (incl. extra)</div>
+                  <div class="summary-value">
+                    <span id="sumFinalScore">0</span>
+                  </div>
+                  <div class="summary-value-small muted">
+                    <span id="sumExtraDetail">No extra credit</span>
+                  </div>
+                </div>
+                <div class="summary-item">
+                  <div class="summary-label">Section A · T/F</div>
+                  <div class="summary-value-small">
+                    Auto-graded from radio buttons.
+                  </div>
+                </div>
+                <div class="summary-item">
+                  <div class="summary-label">Section B · MC</div>
+                  <div class="summary-value-small">
+                    Auto-graded from choice bubbles.
+                  </div>
+                </div>
+                <div class="summary-item">
+                  <div class="summary-label">Q8 total</div>
+                  <div class="summary-value">
+                    <span id="sumQ8Score">0</span> / 10
+                  </div>
+                </div>
+                <div class="summary-item">
+                  <div class="summary-label">Q9 total</div>
+                  <div class="summary-value">
+                    <span id="sumQ9Score">0</span> / 10
+                  </div>
+                </div>
+                <div class="summary-item">
+                  <div class="summary-label">Q10 points</div>
+                  <div class="summary-value">
+                    <span id="sumQ10Score">0</span> / 10
+                  </div>
+                </div>
+              </div>
+              <div class="summary-note">
+                Every change you make is stored in this browser. You can close the tab and come back later; all grades will still be there.
+              </div>
+            </div>
+
+            <!-- Class overview table -->
+            <div class="class-table-wrapper" style="margin-top:14px;">
+              <div class="class-table-head">
+                <span>Class overview</span>
+                <span class="muted" style="font-size:0.75rem;">Scroll to see all students</span>
+              </div>
+              <div class="class-table-scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Student</th>
+                      <th class="text-right">Base</th>
+                      <th class="text-right">Final</th>
+                      <th class="text-right">% (base)</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody id="classSummaryBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div> <!-- layout-grid -->
+      </div> <!-- content -->
+    </main>
+  </div>
+
+  <script>
+    // ---------------- CONFIG ----------------
+
+    const STUDENTS = [
+      'Alejandra Perez', 'Valentina Bueno', 'Wendy Ordaz', 'Nicole Lozano',
+      'Stephanie Santana', 'Aaliyah Aceves', 'Lydia Picazo', 'Shelley Acosta',
+      'Valerie Garcia', 'Francisco Castro', 'Emairany Gutierrez', 'Alyssa Solorzano',
+      'Bryanna Tejada', 'Yair Interiano', 'Jackeline Sandoval', 'Danna Zavaleta',
+      'Amy Gomez Jaramillo', 'Susan Campos', 'Valerie Guzman', 'Aziel Monge',
+      'Alondra Moreno', 'Melirose Melgar', 'Gustavo Sanchez', 'Esmeralda Campos',
+      'Gianna Arias'
+    ];
+
+    const LOCAL_STORAGE_KEY = 'python_test_grader_v1';
+
+    const ANSWER_KEY_SECTION_A = {
+      q1: 'false',
+      q2: 'true',
+      q3: 'true',
+      q4: 'true'
+    };
+
+    const ANSWER_KEY_SECTION_B = {
+      q5: 'A',
+      q6: 'D',
+      q7: 'C'
+    };
+
+    const EXTRA_POINTS_BY_STUDENT = {
+      'Alejandra Perez': 3,
+      'Francisco Castro': 3
+    };
+
+    // -------------- STATE --------------
+
+    let state = {
+      selectedStudent: null,
+      answers: {}
+    };
+
+    let isRenderingForm = false;
+
+    function createBlankStudentData() {
+      return {
+        q1: null,
+        q2: null,
+        q3: null,
+        q4: null,
+        q5: null,
+        q6: null,
+        q7: null,
+        q8: { i: false, ii: false, iii: false, iv: false, v: false },
+        q9: { s1: false, s2: false, s3: false, s4: false, s5: false },
+        q10: { score: 0, studentAnswer: '', notes: '' }
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
+        if (raw) {
+          state = JSON.parse(raw);
+        }
+      } catch (e) {
+        console.warn('Could not read saved state, starting fresh.', e);
+      }
+
+      if (!state || typeof state !== 'object') {
+        state = { selectedStudent: null, answers: {} };
+      }
+      if (!state.answers) state.answers = {};
+
+      // Make sure every student has an entry
+      STUDENTS.forEach(name => {
+        if (!state.answers[name]) {
+          state.answers[name] = createBlankStudentData();
+        }
+      });
+
+      if (!state.selectedStudent) {
+        state.selectedStudent = STUDENTS[0];
+      }
+
+      saveState(); // normalize
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.warn('Could not save state.', e);
+      }
+    }
+
+    // -------------- GRADING --------------
+
+    function gradeStudent(name, data) {
+      if (!data) data = createBlankStudentData();
+      let score = 0;
+
+      // Section A (T/F, 2 pts each)
+      for (let i = 1; i <= 4; i++) {
+        const key = 'q' + i;
+        const val = data[key];
+        const correct = ANSWER_KEY_SECTION_A[key];
+        if (val && val === correct) {
+          score += 2;
+        }
+      }
+
+      // Section B (MC, 4 pts each)
+      for (let i = 5; i <= 7; i++) {
+        const key = 'q' + i;
+        const val = data[key];
+        const correct = ANSWER_KEY_SECTION_B[key];
+        if (val && val === correct) {
+          score += 4;
+        }
+      }
+
+      // Q8: 5 subparts, 2 pts each
+      let q8Score = 0;
+      if (data.q8) {
+        ['i', 'ii', 'iii', 'iv', 'v'].forEach(part => {
+          if (data.q8[part]) q8Score += 2;
+        });
+      }
+
+      // Q9: 5 distinct ways, 2 pts each
+      let q9Score = 0;
+      if (data.q9) {
+        ['s1', 's2', 's3', 's4', 's5'].forEach(k => {
+          if (data.q9[k]) q9Score += 2;
+        });
+      }
+
+      // Q10: free response, manual 0–10
+      let q10Score = 0;
+      if (data.q10 && typeof data.q10.score === 'number') {
+        q10Score = Math.max(0, Math.min(10, data.q10.score));
+      }
+
+      score += q8Score + q9Score + q10Score;
+
+      const extra = EXTRA_POINTS_BY_STUDENT[name] || 0;
+      const finalScore = score + extra;
+      const percentBase = (score / 50) * 100;
+
+      return {
+        baseScore: score,
+        finalScore,
+        extra,
+        percentBase,
+        q8Score,
+        q9Score,
+        q10Score
+      };
+    }
+
+    function computeClassAverage() {
+      let total = 0;
+      let count = STUDENTS.length;
+      STUDENTS.forEach(name => {
+        const g = gradeStudent(name, state.answers[name]);
+        total += g.percentBase;
+      });
+      return count ? total / count : 0;
+    }
+
+    // -------------- UI: STUDENT LIST --------------
+
+    function buildStudentList() {
+      const ul = document.getElementById('studentList');
+      ul.innerHTML = '';
+      STUDENTS.forEach(name => {
+        const li = document.createElement('li');
+        li.className = 'student-item';
+        li.dataset.name = name;
+
+        const nameSpan = document.createElement('span');
+        nameSpan.className = 'name';
+        nameSpan.textContent = name;
+        if (EXTRA_POINTS_BY_STUDENT[name]) {
+          nameSpan.classList.add('student-item-extra');
+        }
+
+        const scoreSpan = document.createElement('span');
+        scoreSpan.className = 'score-chip';
+        scoreSpan.textContent = '—';
+
+        li.appendChild(nameSpan);
+        li.appendChild(scoreSpan);
+
+        li.addEventListener('click', () => {
+          switchStudent(name);
+        });
+
+        ul.appendChild(li);
+      });
+
+      updateStudentListBadges();
+    }
+
+    function updateStudentListBadges() {
+      const ul = document.getElementById('studentList');
+      const items = ul.querySelectorAll('.student-item');
+      items.forEach(li => {
+        const name = li.dataset.name;
+        const g = gradeStudent(name, state.answers[name]);
+        const chip = li.querySelector('.score-chip');
+
+        if (g.baseScore > 0 || g.q10Score > 0 || g.q8Score > 0 || g.q9Score > 0) {
+          li.classList.add('graded');
+          chip.textContent = g.baseScore + '/50';
+        } else {
+          li.classList.remove('graded');
+          chip.textContent = '—';
+        }
+
+        if (state.selectedStudent === name) {
+          li.classList.add('current');
+        } else {
+          li.classList.remove('current');
+        }
+      });
+    }
+
+    function filterStudentList(term) {
+      const q = term.trim().toLowerCase();
+      const ul = document.getElementById('studentList');
+      const items = ul.querySelectorAll('.student-item');
+      items.forEach(li => {
+        const name = li.dataset.name.toLowerCase();
+        li.style.display = name.includes(q) ? '' : 'none';
+      });
+    }
+
+    function switchStudent(name) {
+      // Save current form first
+      updateCurrentStudentFromForm();
+
+      state.selectedStudent = name;
+      saveState();
+
+      renderFormForStudent(name);
+      updateStudentListBadges();
+      updateHeaderSummary();
+      updateCurrentStudentSummary();
+      updateClassSummaryTable();
+    }
+
+    // -------------- UI: FORM BINDING --------------
+
+    function setRadioGroup(form, name, value) {
+      const inputs = form.querySelectorAll('input[name="' + name + '"]');
+      inputs.forEach(input => {
+        input.checked = (input.value === value);
+      });
+    }
+
+    function renderFormForStudent(name) {
+      const form = document.getElementById('graderForm');
+      const data = state.answers[name] || createBlankStudentData();
+      const extra = EXTRA_POINTS_BY_STUDENT[name] || 0;
+
+      isRenderingForm = true;
+
+      document.getElementById('selectedStudentName').textContent = name;
+      const extraBadge = document.getElementById('selectedStudentExtra');
+      if (extra > 0) {
+        extraBadge.style.display = '';
+      } else {
+        extraBadge.style.display = 'none';
+      }
+
+      // Section A
+      setRadioGroup(form, 'q1', data.q1);
+      setRadioGroup(form, 'q2', data.q2);
+      setRadioGroup(form, 'q3', data.q3);
+      setRadioGroup(form, 'q4', data.q4);
+
+      // Section B
+      setRadioGroup(form, 'q5', data.q5);
+      setRadioGroup(form, 'q6', data.q6);
+      setRadioGroup(form, 'q7', data.q7);
+
+      // Q8 checkboxes
+      document.getElementById('q8_i').checked = !!(data.q8 && data.q8.i);
+      document.getElementById('q8_ii').checked = !!(data.q8 && data.q8.ii);
+      document.getElementById('q8_iii').checked = !!(data.q8 && data.q8.iii);
+      document.getElementById('q8_iv').checked = !!(data.q8 && data.q8.iv);
+      document.getElementById('q8_v').checked = !!(data.q8 && data.q8.v);
+
+      // Q9 checkboxes
+      document.getElementById('q9_s1').checked = !!(data.q9 && data.q9.s1);
+      document.getElementById('q9_s2').checked = !!(data.q9 && data.q9.s2);
+      document.getElementById('q9_s3').checked = !!(data.q9 && data.q9.s3);
+      document.getElementById('q9_s4').checked = !!(data.q9 && data.q9.s4);
+      document.getElementById('q9_s5').checked = !!(data.q9 && data.q9.s5);
+
+      // Q10
+      const q10Score = (data.q10 && typeof data.q10.score === 'number') ? data.q10.score : 0;
+      document.getElementById('q10_score').value = q10Score;
+      document.getElementById('q10_answer').value = (data.q10 && data.q10.studentAnswer) || '';
+      document.getElementById('q10_notes').value = (data.q10 && data.q10.notes) || '';
+
+      isRenderingForm = false;
+
+      updateHeaderSummary();
+      updateCurrentStudentSummary();
+    }
+
+    function getRadioValue(form, name) {
+      const selected = form.querySelector('input[name="' + name + '"]:checked');
+      return selected ? selected.value : null;
+    }
+
+    function updateCurrentStudentFromForm() {
+      if (isRenderingForm) return;
+      const name = state.selectedStudent;
+      if (!name) return;
+
+      const form = document.getElementById('graderForm');
+      let data = state.answers[name];
+      if (!data) {
+        data = createBlankStudentData();
+      }
+
+      // Section A
+      data.q1 = getRadioValue(form, 'q1');
+      data.q2 = getRadioValue(form, 'q2');
+      data.q3 = getRadioValue(form, 'q3');
+      data.q4 = getRadioValue(form, 'q4');
+
+      // Section B
+      data.q5 = getRadioValue(form, 'q5');
+      data.q6 = getRadioValue(form, 'q6');
+      data.q7 = getRadioValue(form, 'q7');
+
+      // Q8
+      data.q8 = {
+        i: document.getElementById('q8_i').checked,
+        ii: document.getElementById('q8_ii').checked,
+        iii: document.getElementById('q8_iii').checked,
+        iv: document.getElementById('q8_iv').checked,
+        v: document.getElementById('q8_v').checked
+      };
+
+      // Q9
+      data.q9 = {
+        s1: document.getElementById('q9_s1').checked,
+        s2: document.getElementById('q9_s2').checked,
+        s3: document.getElementById('q9_s3').checked,
+        s4: document.getElementById('q9_s4').checked,
+        s5: document.getElementById('q9_s5').checked
+      };
+
+      // Q10
+      let rawScore = parseFloat(document.getElementById('q10_score').value);
+      if (isNaN(rawScore)) rawScore = 0;
+      rawScore = Math.max(0, Math.min(10, rawScore));
+      document.getElementById('q10_score').value = rawScore; // normalized display
+
+      data.q10 = {
+        score: rawScore,
+        studentAnswer: document.getElementById('q10_answer').value || '',
+        notes: document.getElementById('q10_notes').value || ''
+      };
+
+      state.answers[name] = data;
+      saveState();
+
+      updateHeaderSummary();
+      updateCurrentStudentSummary();
+      updateStudentListBadges();
+      updateClassSummaryTable();
+    }
+
+    // -------------- UI: SUMMARY --------------
+
+    function updateHeaderSummary() {
+      const name = state.selectedStudent;
+      if (!name) return;
+      const g = gradeStudent(name, state.answers[name]);
+
+      document.getElementById('headerBaseScore').textContent = g.baseScore.toFixed(1).replace(/\.0$/, '');
+      document.getElementById('headerFinalScore').textContent = g.finalScore.toFixed(1).replace(/\.0$/, '');
+
+      const headerExtraLabel = document.getElementById('headerExtraLabel');
+      if (g.extra > 0) {
+        headerExtraLabel.textContent = '+' + g.extra + ' extra pts';
+      } else {
+        headerExtraLabel.textContent = 'No extra credit';
+      }
+
+      const avg = computeClassAverage();
+      document.getElementById('classAverage').textContent = avg.toFixed(1);
+    }
+
+    function updateCurrentStudentSummary() {
+      const name = state.selectedStudent;
+      if (!name) return;
+      const g = gradeStudent(name, state.answers[name]);
+
+      document.getElementById('sumBaseScore').textContent = g.baseScore.toFixed(1).replace(/\.0$/, '');
+      document.getElementById('sumBasePercent').textContent = g.percentBase.toFixed(1).replace(/\.0$/, '');
+      document.getElementById('sumFinalScore').textContent = g.finalScore.toFixed(1).replace(/\.0$/, '');
+
+      if (g.extra > 0) {
+        document.getElementById('sumExtraDetail').textContent = '+' + g.extra + ' extra credit';
+      } else {
+        document.getElementById('sumExtraDetail').textContent = 'No extra credit';
+      }
+
+      document.getElementById('sumQ8Score').textContent = g.q8Score.toFixed(1).replace(/\.0$/, '');
+      document.getElementById('sumQ9Score').textContent = g.q9Score.toFixed(1).replace(/\.0$/, '');
+      document.getElementById('sumQ10Score').textContent = g.q10Score.toFixed(1).replace(/\.0$/, '');
+    }
+
+    function updateClassSummaryTable() {
+      const tbody = document.getElementById('classSummaryBody');
+      tbody.innerHTML = '';
+
+      STUDENTS.forEach(name => {
+        const g = gradeStudent(name, state.answers[name]);
+        const tr = document.createElement('tr');
+
+        const tdName = document.createElement('td');
+        tdName.textContent = name;
+
+        const tdBase = document.createElement('td');
+        tdBase.className = 'text-right';
+        tdBase.textContent = g.baseScore.toFixed(1).replace(/\.0$/, '');
+
+        const tdFinal = document.createElement('td');
+        tdFinal.className = 'text-right';
+        tdFinal.textContent = g.finalScore.toFixed(1).replace(/\.0$/, '');
+
+        const tdPercent = document.createElement('td');
+        tdPercent.className = 'text-right';
+        tdPercent.textContent = g.percentBase.toFixed(1).replace(/\.0$/, '') + '%';
+
+        const tdStatus = document.createElement('td');
+        const statusSpan = document.createElement('span');
+        statusSpan.className = 'status-pill';
+        const dot = document.createElement('span');
+        dot.className = 'status-dot';
+
+        // Simple status heuristic
+        let statusLabel = 'Not graded';
+        if (g.baseScore > 0 || g.q10Score > 0 || g.q8Score > 0 || g.q9Score > 0) {
+          statusSpan.classList.add('partial');
+          statusLabel = 'In progress';
+        }
+        if (g.baseScore >= 50) {
+          statusSpan.classList.add('complete');
+          statusLabel = 'Complete';
+        }
+
+        statusSpan.appendChild(dot);
+        const labelSpan = document.createElement('span');
+        labelSpan.textContent = statusLabel;
+        statusSpan.appendChild(labelSpan);
+        tdStatus.appendChild(statusSpan);
+
+        tr.appendChild(tdName);
+        tr.appendChild(tdBase);
+        tr.appendChild(tdFinal);
+        tr.appendChild(tdPercent);
+        tr.appendChild(tdStatus);
+
+        tbody.appendChild(tr);
+      });
+    }
+
+    // -------------- EXPORT / RESET --------------
+
+    function exportCsv() {
+      const header = [
+        'Student', 'BaseScore', 'FinalScore', 'PercentBase',
+        'Q1', 'Q2', 'Q3', 'Q4', 'Q5', 'Q6', 'Q7',
+        'Q8Score', 'Q9Score', 'Q10Score'
+      ];
+
+      const rows = [header];
+
+      STUDENTS.forEach(name => {
+        const data = state.answers[name] || createBlankStudentData();
+        const g = gradeStudent(name, data);
+
+        // Section scores per question where meaningful
+        function tfScore(qKey) {
+          const val = data[qKey];
+          const correct = ANSWER_KEY_SECTION_A[qKey];
+          return (val && val === correct) ? 2 : 0;
+        }
+
+        function mcScore(qKey) {
+          const val = data[qKey];
+          const correct = ANSWER_KEY_SECTION_B[qKey];
+          return (val && val === correct) ? 4 : 0;
+        }
+
+        const q1s = tfScore('q1');
+        const q2s = tfScore('q2');
+        const q3s = tfScore('q3');
+        const q4s = tfScore('q4');
+
+        const q5s = mcScore('q5');
+        const q6s = mcScore('q6');
+        const q7s = mcScore('q7');
+
+        const row = [
+          name,
+          g.baseScore.toFixed(2),
+          g.finalScore.toFixed(2),
+          g.percentBase.toFixed(2),
+          q1s, q2s, q3s, q4s,
+          q5s, q6s, q7s,
+          g.q8Score.toFixed(2),
+          g.q9Score.toFixed(2),
+          g.q10Score.toFixed(2)
+        ];
+
+        rows.push(row);
+      });
+
+      const csv = rows
+        .map(row => row
+          .map(val => {
+            const s = String(val ?? '');
+            return '"' + s.replace(/"/g, '""') + '"';
+          })
+          .join(',')
+        )
+        .join('\n');
+
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'python_test_grades.csv';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    }
+
+    function resetAllData() {
+      if (!confirm('This will clear all saved answers and scores for every student. Continue?')) {
+        return;
+      }
+      state = { selectedStudent: STUDENTS[0], answers: {} };
+      STUDENTS.forEach(name => {
+        state.answers[name] = createBlankStudentData();
+      });
+      saveState();
+      buildStudentList();
+      renderFormForStudent(state.selectedStudent);
+      updateHeaderSummary();
+      updateCurrentStudentSummary();
+      updateClassSummaryTable();
+    }
+
+    // -------------- INIT --------------
+
+    document.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      buildStudentList();
+      renderFormForStudent(state.selectedStudent);
+      updateHeaderSummary();
+      updateCurrentStudentSummary();
+      updateClassSummaryTable();
+
+      // Form change listeners
+      const form = document.getElementById('graderForm');
+      form.addEventListener('input', updateCurrentStudentFromForm);
+
+      // Search
+      const searchInput = document.getElementById('studentSearch');
+      searchInput.addEventListener('input', (e) => {
+        filterStudentList(e.target.value);
+      });
+
+      // Q10 full credit helper
+      document.getElementById('q10_fullCredit').addEventListener('click', () => {
+        document.getElementById('q10_score').value = 10;
+        updateCurrentStudentFromForm();
+      });
+
+      // Export / Reset buttons
+      document.getElementById('exportCsvBtn').addEventListener('click', exportCsv);
+      document.getElementById('resetAllBtn').addEventListener('click', resetAllData);
+    });
+  </script>
+</body>
+</html>
